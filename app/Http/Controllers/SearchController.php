@@ -58,10 +58,10 @@ class SearchController extends Controller
         return '%' . addcslashes($term, '%_\\') . '%';
     }
 
-    /** REGEXP pattern: term as a whole word, no extra letters/digits around it (used for tags and text). */
+    /** REGEXP pattern for comma-separated tags: term must equal one full tag (spaces around commas ignored). */
     private function wordPattern(string $term): string
     {
-        return '\\b' . preg_quote($term) . '\\b';
+        return '(^|,)[[:space:]]*' . preg_quote($term) . '[[:space:]]*(,|$)';
     }
 
     /**
