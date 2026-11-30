@@ -23,7 +23,7 @@ class SearchController extends Controller
         'jurors' => [5, 'Jurors', 'لجان التحكيم', ['title' => ['jury_name', 'jury_name_arabic'], 'tags' => [], 'text' => ['jury_text', 'jury_text_arabic']]],
         'resources' => [6, 'Resources', 'المصادر', ['title' => ['resource_title', 'resource_title_arabic'], 'tags' => ['resource_tags', 'resource_tags_arabic'], 'text' => ['resource_text', 'resource_text_arabic']]],
         'news' => [7, 'News', 'الأخبار', ['title' => ['news_title', 'news_title_arabic'], 'tags' => ['news_tags', 'news_tags_arabic'], 'text' => ['news_text', 'news_text_arabic']]],
-        'externals' => [8, 'External Links', 'روابط خارجية', ['title' => ['external_title', 'external_title_arabic'], 'tags' => [], 'text' => ['external_text', 'external_text_arabic']]],
+        'externals' => [8, 'External Links', 'روابط خارجية', ['title' => ['external_title', 'external_title_arabic'], 'tags' => [], 'text' => []]],
         'team' => [9, 'Team', 'الفريق', ['title' => ['team_name', 'team_name_arabic'], 'tags' => [], 'text' => ['team_position', 'team_position_arabic', 'team_text', 'team_text_arabic']]],
         'board' => [10, 'Board', 'مجلس الإدارة', ['title' => ['board_name', 'board_name_arabic'], 'tags' => [], 'text' => ['board_position', 'board_position_arabic', 'board_text', 'board_text_arabic']]],
     ];
