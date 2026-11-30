@@ -11,15 +11,21 @@ class SearchController extends Controller
     private const PER_PAGE = 8;
 
     /**
-     * Searchable categories: key => [type_id, EN label, AR label, searchable columns].
+     * Searchable categories: key => [type_id, EN label, AR label, ['title' => [...], 'tags' => [...], 'text' => [...]]].
+     * Title matches anywhere (LIKE); tags and text must match the term as a whole word.
+     * Results are ranked: title match, then tag match, then text match, then id DESC.
      */
     private const CATEGORIES = [
-        'events' => [1, 'Events', 'الفعاليات', ['event_title', 'event_title_arabic', 'event_text', 'event_text_arabic']],
-        'programs' => [2, 'Programs', 'البرامج', ['program_title', 'program_title_arabic', 'program_text', 'program_text_arabic']],
-        'projects' => [3, 'Supported Projects', 'المشاريع المدعومة', ['project_title', 'project_title_arabic', 'project_text', 'project_text_arabic']],
-        'grantees' => [4, 'Grantees', 'المستفيدون', ['grantee_name', 'grantee_name_arabic', 'grantee_text', 'grantee_text_arabic']],
-        'news' => [7, 'News', 'الأخبار', ['news_title', 'news_title_arabic', 'news_text', 'news_text_arabic']],
-        'jurors' => [5, 'Jurors', 'لجان التحكيم', ['jury_name', 'jury_name_arabic', 'jury_text', 'jury_text_arabic']],
+        'events' => [1, 'Events', 'الفعاليات', ['title' => ['event_title', 'event_title_arabic'], 'tags' => [], 'text' => ['event_text', 'event_text_arabic']]],
+        'programs' => [2, 'Programs', 'البرامج', ['title' => ['program_title', 'program_title_arabic'], 'tags' => [], 'text' => ['program_text', 'program_text_arabic']]],
+        'projects' => [3, 'Supported Projects', 'المشاريع المدعومة', ['title' => ['project_title', 'project_title_arabic'], 'tags' => [], 'text' => ['project_text', 'project_text_arabic']]],
+        'grantees' => [4, 'Grantees', 'المستفيدون', ['title' => ['grantee_name', 'grantee_name_arabic'], 'tags' => [], 'text' => ['grantee_text', 'grantee_text_arabic']]],
+        'jurors' => [5, 'Jurors', 'لجان التحكيم', ['title' => ['jury_name', 'jury_name_arabic'], 'tags' => [], 'text' => ['jury_text', 'jury_text_arabic']]],
+        'resources' => [6, 'Resources', 'المصادر', ['title' => ['resource_title', 'resource_title_arabic'], 'tags' => ['resource_tags', 'resource_tags_arabic'], 'text' => ['resource_text', 'resource_text_arabic']]],
+        'news' => [7, 'News', 'الأخبار', ['title' => ['news_title', 'news_title_arabic'], 'tags' => ['news_tags', 'news_tags_arabic'], 'text' => ['news_text', 'news_text_arabic']]],
+        'externals' => [8, 'External Links', 'روابط خارجية', ['title' => ['external_title', 'external_title_arabic'], 'tags' => [], 'text' => ['external_text', 'external_text_arabic']]],
+        'team' => [9, 'Team', 'الفريق', ['title' => ['team_name', 'team_name_arabic'], 'tags' => [], 'text' => ['team_position', 'team_position_arabic', 'team_text', 'team_text_arabic']]],
+        'board' => [10, 'Board', 'مجلس الإدارة', ['title' => ['board_name', 'board_name_arabic'], 'tags' => [], 'text' => ['board_position', 'board_position_arabic', 'board_text', 'board_text_arabic']]],
     ];
 
     /**
@@ -41,23 +47,75 @@ class SearchController extends Controller
         $offset = ($page - 1) * $limit;
 
         $query = $this->searchQuery($typeId, $columns, $term);
-        $entries = $query->orderByDesc('id')->skip($offset)->take($limit)->get();
+        $entries = $this->applyRanking($query, $columns, $term)->skip($offset)->take($limit)->get();
 
         return $this->renderCards($entries, $typeId);
     }
 
+    /** LIKE pattern: term anywhere (used for titles). */
+    private function likePattern(string $term): string
+    {
+        return '%' . addcslashes($term, '%_\\') . '%';
+    }
+
+    /** REGEXP pattern: term as a whole word, no extra letters/digits around it (used for tags and text). */
+    private function wordPattern(string $term): string
+    {
+        return '\\b' . preg_quote($term) . '\\b';
+    }
+
+    /**
+     * REGEXP pattern for text: term surrounded only by whitespace, start/end, or an HTML tag edge
+     * (text is rich HTML), so "art," or "art-fair" do not match "art".
+     */
+    private function strictPattern(string $term): string
+    {
+        return '(^|[[:space:]]|>)' . preg_quote($term) . '($|[[:space:]]|<)';
+    }
+
+    /** SQL "(col1 <op> ? OR col2 <op> ? ...)" with its bindings. */
+    private function orCondition(array $columns, string $op, string $value): array
+    {
+        $sql = implode(' OR ', array_map(fn ($c) => "`$c` $op ?", $columns));
+
+        return ['(' . $sql . ')', array_fill(0, count($columns), $value)];
+    }
+
     private function searchQuery(int $typeId, array $columns, string $term)
     {
-        $like = '%' . addcslashes($term, '%_\\') . '%';
+        $like = $this->likePattern($term);
+        $word = $this->wordPattern($term);
+        $strict = $this->strictPattern($term);
 
         return Entries::where('type_id', $typeId)
             ->where('published', 1)
             ->whereNull('deleted_at')
-            ->where(function ($q) use ($columns, $like) {
-                foreach ($columns as $column) {
+            ->where(function ($q) use ($columns, $like, $word, $strict) {
+                foreach ($columns['title'] as $column) {
                     $q->orWhere($column, 'like', $like);
                 }
+                foreach ($columns['tags'] as $column) {
+                    $q->orWhereRaw("`$column` REGEXP ?", [$word]);
+                }
+                foreach ($columns['text'] as $column) {
+                    $q->orWhereRaw("`$column` REGEXP ?", [$strict]);
+                }
             });
+    }
+
+    /** Order: title match, then tag match, then text match; newest first within each group. */
+    private function applyRanking($query, array $columns, string $term)
+    {
+        [$titleSql, $bindings] = $this->orCondition($columns['title'], 'LIKE', $this->likePattern($term));
+        $sql = "CASE WHEN $titleSql THEN 0";
+
+        if (!empty($columns['tags'])) {
+            [$tagSql, $tagBind] = $this->orCondition($columns['tags'], 'REGEXP', $this->wordPattern($term));
+            $sql .= " WHEN $tagSql THEN 1";
+            $bindings = array_merge($bindings, $tagBind);
+        }
+
+        return $query->orderByRaw($sql . ' ELSE 2 END', $bindings)->orderByDesc('id');
     }
 
     public function search(Request $request, string $term = '')
@@ -80,7 +138,7 @@ class SearchController extends Controller
             }
 
             // First page only; further pages are loaded by AJAX (offset/limit).
-            $entries = $query->orderByDesc('id')->take(self::PER_PAGE)->get();
+            $entries = $this->applyRanking($query, $columns, $term)->take(self::PER_PAGE)->get();
             $totalResults += $total;
 
             $sections[$key] = [
