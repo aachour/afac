@@ -12,7 +12,7 @@ class SearchController extends Controller
 
     /**
      * Searchable categories: key => [type_id, EN label, AR label, ['title' => [...], 'tags' => [...], 'text' => [...]]].
-     * Title matches anywhere (LIKE); tags and text must match the term as a whole word.
+     * All columns match the term anywhere (LIKE).
      * Results are ranked: title match, then tag match, then text match, then id DESC.
      */
     private const CATEGORIES = [
@@ -58,21 +58,6 @@ class SearchController extends Controller
         return '%' . addcslashes($term, '%_\\') . '%';
     }
 
-    /** REGEXP pattern for comma-separated tags: term must equal one full tag (spaces around commas ignored). */
-    private function wordPattern(string $term): string
-    {
-        return '(^|,)[[:space:]]*' . preg_quote($term) . '[[:space:]]*(,|$)';
-    }
-
-    /**
-     * REGEXP pattern for text: term surrounded only by whitespace, start/end, or an HTML tag edge
-     * (text is rich HTML), so "art," or "art-fair" do not match "art".
-     */
-    private function strictPattern(string $term): string
-    {
-        return '(^|[[:space:]]|>)' . preg_quote($term) . '($|[[:space:]]|<)';
-    }
-
     /** SQL "(col1 <op> ? OR col2 <op> ? ...)" with its bindings. */
     private function orCondition(array $columns, string $op, string $value): array
     {
@@ -84,21 +69,13 @@ class SearchController extends Controller
     private function searchQuery(int $typeId, array $columns, string $term)
     {
         $like = $this->likePattern($term);
-        $word = $this->wordPattern($term);
-        $strict = $this->strictPattern($term);
 
         return Entries::where('type_id', $typeId)
             ->where('published', 1)
             ->whereNull('deleted_at')
-            ->where(function ($q) use ($columns, $like, $word, $strict) {
-                foreach ($columns['title'] as $column) {
+            ->where(function ($q) use ($columns, $like) {
+                foreach (array_merge($columns['title'], $columns['tags'], $columns['text']) as $column) {
                     $q->orWhere($column, 'like', $like);
-                }
-                foreach ($columns['tags'] as $column) {
-                    $q->orWhereRaw("`$column` REGEXP ?", [$word]);
-                }
-                foreach ($columns['text'] as $column) {
-                    $q->orWhereRaw("`$column` REGEXP ?", [$strict]);
                 }
             });
     }
@@ -110,7 +87,7 @@ class SearchController extends Controller
         $sql = "CASE WHEN $titleSql THEN 0";
 
         if (!empty($columns['tags'])) {
-            [$tagSql, $tagBind] = $this->orCondition($columns['tags'], 'REGEXP', $this->wordPattern($term));
+            [$tagSql, $tagBind] = $this->orCondition($columns['tags'], 'LIKE', $this->likePattern($term));
             $sql .= " WHEN $tagSql THEN 1";
             $bindings = array_merge($bindings, $tagBind);
         }
