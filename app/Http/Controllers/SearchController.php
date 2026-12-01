@@ -12,7 +12,7 @@ class SearchController extends Controller
 
     /**
      * Searchable categories: key => [type_id, EN label, AR label, ['title' => [...], 'tags' => [...], 'text' => [...]]].
-     * Title/tag columns match the term anywhere; text columns need the exact term with a space before and after.
+     * Titles match the term as a whole word; tags match anywhere; text columns need the exact term with a space before and after.
      * Results are ranked: title match, then tag match, then text match, then id DESC.
      */
     private const CATEGORIES = [
@@ -64,6 +64,27 @@ class SearchController extends Controller
         return '% ' . addcslashes($term, '%_\\') . ' %';
     }
 
+    /**
+     * Whole-word title match: the title equals the term, or the term appears as a
+     * separate word (start, end or middle). "Rima" matches "Rima Ali" but not "Karima".
+     */
+    private function titleCondition(array $columns, string $term): array
+    {
+        $esc = addcslashes($term, '%_\\');
+        $patterns = [$esc, $esc . ' %', '% ' . $esc, '% ' . $esc . ' %'];
+
+        $parts = [];
+        $bindings = [];
+        foreach ($columns as $c) {
+            foreach ($patterns as $p) {
+                $parts[] = "`$c` LIKE ?";
+                $bindings[] = $p;
+            }
+        }
+
+        return ['(' . implode(' OR ', $parts) . ')', $bindings];
+    }
+
     /** SQL "(col1 <op> ? OR col2 <op> ? ...)" with its bindings. */
     private function orCondition(array $columns, string $op, string $value): array
     {
@@ -80,7 +101,9 @@ class SearchController extends Controller
             ->where('published', 1)
             ->whereNull('deleted_at')
             ->where(function ($q) use ($columns, $like, $term) {
-                foreach (array_merge($columns['title'], $columns['tags']) as $column) {
+                [$titleSql, $titleBind] = $this->titleCondition($columns['title'], $term);
+                $q->orWhereRaw($titleSql, $titleBind);
+                foreach ($columns['tags'] as $column) {
                     $q->orWhere($column, 'like', $like);
                 }
                 $textLike = $this->textPattern($term);
@@ -93,7 +116,7 @@ class SearchController extends Controller
     /** Order: title match, then tag match, then text match; newest first within each group. */
     private function applyRanking($query, array $columns, string $term)
     {
-        [$titleSql, $bindings] = $this->orCondition($columns['title'], 'LIKE', $this->likePattern($term));
+        [$titleSql, $bindings] = $this->titleCondition($columns['title'], $term);
         $sql = "CASE WHEN $titleSql THEN 0";
 
         if (!empty($columns['tags'])) {
