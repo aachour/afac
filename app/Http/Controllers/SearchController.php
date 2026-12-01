@@ -47,7 +47,7 @@ class SearchController extends Controller
         $offset = ($page - 1) * $limit;
 
         $query = $this->searchQuery($typeId, $columns, $term);
-        $entries = $this->applyRanking($query, $columns, $term)->skip($offset)->take($limit)->get();
+        $entries = $this->applyRanking($query, $typeId, $columns, $term)->skip($offset)->take($limit)->get();
 
         return $this->renderCards($entries, $typeId);
     }
@@ -68,7 +68,7 @@ class SearchController extends Controller
      * Whole-word title match: the title equals the term, or the term appears as a
      * separate word (start, end or middle). "Rima" matches "Rima Ali" but not "Karima".
      */
-    private function titleCondition(array $columns, string $term): array
+    private function titleCondition(int $typeId, array $columns, string $term): array
     {
         $esc = addcslashes($term, '%_\\');
         $patterns = [$esc, $esc . ' %', '% ' . $esc, '% ' . $esc . ' %'];
@@ -82,7 +82,99 @@ class SearchController extends Controller
             }
         }
 
+        // Typo-tolerant matches ("ronldo" -> "Ronaldo").
+        $fuzzyIds = $this->fuzzyTitleIds($typeId, $columns, $term);
+        if (!empty($fuzzyIds)) {
+            $parts[] = '`id` IN (' . implode(',', array_fill(0, count($fuzzyIds), '?')) . ')';
+            $bindings = array_merge($bindings, $fuzzyIds);
+        }
+
         return ['(' . implode(' OR ', $parts) . ')', $bindings];
+    }
+
+    /** Cache of fuzzy title ids per type/term for the current request. */
+    private array $fuzzyCache = [];
+
+    /**
+     * Ids of entries whose title contains, for every word of the term, a word
+     * starting with the same letter and within a small edit distance (1 typo for 4-6 letters, 2 for longer words).
+     */
+    private function fuzzyTitleIds(int $typeId, array $columns, string $term): array
+    {
+        $cacheKey = $typeId . '|' . $term;
+        if (isset($this->fuzzyCache[$cacheKey])) {
+            return $this->fuzzyCache[$cacheKey];
+        }
+
+        $termWords = $this->words($term);
+        if (empty($termWords) || empty($columns)) {
+            return $this->fuzzyCache[$cacheKey] = [];
+        }
+
+        $rows = Entries::where('type_id', $typeId)
+            ->where('published', 1)
+            ->whereNull('deleted_at')
+            ->get(array_merge(['id'], $columns));
+
+        $ids = [];
+        foreach ($rows as $row) {
+            $titleWords = [];
+            foreach ($columns as $c) {
+                $titleWords = array_merge($titleWords, $this->words((string) $row->$c));
+            }
+            if (empty($titleWords)) {
+                continue;
+            }
+
+            $allMatch = true;
+            foreach ($termWords as $tw) {
+                $len = mb_strlen($tw);
+                $maxDist = $len >= 7 ? 2 : ($len >= 4 ? 1 : 0);
+                $found = false;
+                foreach ($titleWords as $w) {
+                    if (mb_substr($w, 0, 1) === mb_substr($tw, 0, 1) && abs(mb_strlen($w) - $len) <= $maxDist && $this->mbLevenshtein($tw, $w) <= $maxDist) {
+                        $found = true;
+                        break;
+                    }
+                }
+                if (!$found) {
+                    $allMatch = false;
+                    break;
+                }
+            }
+
+            if ($allMatch) {
+                $ids[] = (int) $row->id;
+            }
+        }
+
+        return $this->fuzzyCache[$cacheKey] = $ids;
+    }
+
+    /** Lowercased words (letters/digits, any script). */
+    private function words(string $s): array
+    {
+        $s = mb_strtolower(strip_tags($s));
+
+        return preg_split('/[^\p{L}\p{N}]+/u', $s, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    }
+
+    /** Multibyte-safe Levenshtein distance. */
+    private function mbLevenshtein(string $a, string $b): int
+    {
+        $a = preg_split('//u', $a, -1, PREG_SPLIT_NO_EMPTY);
+        $b = preg_split('//u', $b, -1, PREG_SPLIT_NO_EMPTY);
+        $prev = range(0, count($b));
+
+        foreach ($a as $i => $ca) {
+            $cur = [$i + 1];
+            foreach ($b as $j => $cb) {
+                $cur[$j + 1] = min($prev[$j + 1] + 1, $cur[$j] + 1, $prev[$j] + ($ca === $cb ? 0 : 1));
+            }
+            $prev = $cur;
+        }
+
+        return $prev[count($b)];
     }
 
     /** SQL "(col1 <op> ? OR col2 <op> ? ...)" with its bindings. */
@@ -100,8 +192,8 @@ class SearchController extends Controller
         return Entries::where('type_id', $typeId)
             ->where('published', 1)
             ->whereNull('deleted_at')
-            ->where(function ($q) use ($columns, $like, $term) {
-                [$titleSql, $titleBind] = $this->titleCondition($columns['title'], $term);
+            ->where(function ($q) use ($typeId, $columns, $like, $term) {
+                [$titleSql, $titleBind] = $this->titleCondition($typeId, $columns['title'], $term);
                 $q->orWhereRaw($titleSql, $titleBind);
                 foreach ($columns['tags'] as $column) {
                     $q->orWhere($column, 'like', $like);
@@ -114,9 +206,9 @@ class SearchController extends Controller
     }
 
     /** Order: title match, then tag match, then text match; newest first within each group. */
-    private function applyRanking($query, array $columns, string $term)
+    private function applyRanking($query, int $typeId, array $columns, string $term)
     {
-        [$titleSql, $bindings] = $this->titleCondition($columns['title'], $term);
+        [$titleSql, $bindings] = $this->titleCondition($typeId, $columns['title'], $term);
         $sql = "CASE WHEN $titleSql THEN 0";
 
         if (!empty($columns['tags'])) {
@@ -148,7 +240,7 @@ class SearchController extends Controller
             }
 
             // First page only; further pages are loaded by AJAX (offset/limit).
-            $entries = $this->applyRanking($query, $columns, $term)->take(self::PER_PAGE)->get();
+            $entries = $this->applyRanking($query, $typeId, $columns, $term)->take(self::PER_PAGE)->get();
             $totalResults += $total;
 
             $sections[$key] = [
