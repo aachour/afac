@@ -74,6 +74,10 @@ use App\Http\Controllers\SearchController;
 use App\Http\Controllers\FormStackController;
 
 
+Route::any('/error-404', function () {
+    abort(404);
+});
+
 Route::post('/set-language', function () {
     session(['locale' => request('locale')]);
 
