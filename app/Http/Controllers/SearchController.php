@@ -12,7 +12,7 @@ class SearchController extends Controller
 
     /**
      * Searchable categories: key => [type_id, EN label, AR label, ['title' => [...], 'tags' => [...], 'text' => [...]]].
-     * All columns match the term anywhere (LIKE).
+     * Title/tag columns match the term anywhere; text columns need the exact term with a space before and after.
      * Results are ranked: title match, then tag match, then text match, then id DESC.
      */
     private const CATEGORIES = [
@@ -58,6 +58,12 @@ class SearchController extends Controller
         return '%' . addcslashes($term, '%_\\') . '%';
     }
 
+    /** LIKE pattern for text: exact term with a space before and after. */
+    private function textPattern(string $term): string
+    {
+        return '% ' . addcslashes($term, '%_\\') . ' %';
+    }
+
     /** SQL "(col1 <op> ? OR col2 <op> ? ...)" with its bindings. */
     private function orCondition(array $columns, string $op, string $value): array
     {
@@ -73,9 +79,13 @@ class SearchController extends Controller
         return Entries::where('type_id', $typeId)
             ->where('published', 1)
             ->whereNull('deleted_at')
-            ->where(function ($q) use ($columns, $like) {
-                foreach (array_merge($columns['title'], $columns['tags'], $columns['text']) as $column) {
+            ->where(function ($q) use ($columns, $like, $term) {
+                foreach (array_merge($columns['title'], $columns['tags']) as $column) {
                     $q->orWhere($column, 'like', $like);
+                }
+                $textLike = $this->textPattern($term);
+                foreach ($columns['text'] as $column) {
+                    $q->orWhere($column, 'like', $textLike);
                 }
             });
     }
