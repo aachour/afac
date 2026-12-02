@@ -89,6 +89,10 @@
             var $entries = $section.find('.search-entries');
             var $loader = $section.find('.search-loader');
 
+            // Keep the section's height while swapping pages so the page doesn't jump.
+            var lockedHeight = Math.max($entries.outerHeight(), parseFloat($entries.css('min-height')) || 0);
+            $entries.css('min-height', lockedHeight + 'px');
+
             $entries.empty();
             $loader.removeClass('d-none');
 
@@ -103,7 +107,6 @@
                 success: function (response) {
                     $loader.addClass('d-none');
                     $entries.html(response + '<div class="clear"></div>');
-                    $('html, body').animate({ scrollTop: $section.offset().top - 100 }, 200);
                 },
                 error: function () {
                     $loader.addClass('d-none');
