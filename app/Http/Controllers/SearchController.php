@@ -97,7 +97,7 @@ class SearchController extends Controller
 
     /**
      * Ids of entries whose title contains, for every word of the term, a word
-     * starting with the same letter and within a small edit distance (1 typo for 4-6 letters, 2 for longer words).
+     * starting with the same letter and within a small edit distance (none under 6 letters, 1 typo for 6 letters, 2 for longer words).
      */
     private function fuzzyTitleIds(int $typeId, array $columns, string $term): array
     {
@@ -129,7 +129,7 @@ class SearchController extends Controller
             $allMatch = true;
             foreach ($termWords as $tw) {
                 $len = mb_strlen($tw);
-                $maxDist = $len >= 7 ? 2 : ($len >= 4 ? 1 : 0);
+                $maxDist = $len >= 7 ? 2 : ($len >= 6 ? 1 : 0);
                 $found = false;
                 foreach ($titleWords as $w) {
                     if (mb_substr($w, 0, 1) === mb_substr($tw, 0, 1) && abs(mb_strlen($w) - $len) <= $maxDist && $this->mbLevenshtein($tw, $w) <= $maxDist) {
