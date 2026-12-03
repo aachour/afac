@@ -9,7 +9,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <!-- Favicon -->
-    <link rel="icon" type="image/x-icon" href="{{asset('frontend/images/favicon.png')}}" />
+    <link rel="icon" type="image/x-icon" href="{{asset('frontend/images/favicon.png')}}?v=2" />
 
     @php
         $title = ucwords(str_replace('.', '-', request()->route()->getName()));
