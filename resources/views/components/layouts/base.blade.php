@@ -24,7 +24,7 @@
     <title>{{ $title }}</title>
 
     <!-- Favicon -->
-    <link rel="icon" type="image/x-icon" href="{{asset('frontend/images/favicon.png')}}" />
+    <link rel="icon" type="image/x-icon" href="{{asset('frontend/images/favicon.png')}}?v=2" />
 
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
