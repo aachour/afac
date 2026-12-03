@@ -22,7 +22,7 @@ class SearchController extends Controller
         'grantees' => [4, 'Grantees', 'المستفيدون', ['title' => ['grantee_name', 'grantee_name_arabic'], 'tags' => [], 'text' => ['grantee_text', 'grantee_text_arabic']]],
         'jurors' => [5, 'Jurors', 'لجان التحكيم', ['title' => ['jury_name', 'jury_name_arabic'], 'tags' => [], 'text' => ['jury_text', 'jury_text_arabic']]],
         'resources' => [6, 'Resources', 'المصادر', ['title' => ['resource_title', 'resource_title_arabic'], 'tags' => ['resource_tags', 'resource_tags_arabic'], 'text' => ['resource_text', 'resource_text_arabic']]],
-        'news' => [7, 'News', 'الأخبار', ['title' => ['news_title', 'news_title_arabic'], 'tags' => ['news_tags', 'news_tags_arabic'], 'text' => ['news_text', 'news_text_arabic']]],
+        'news' => [7, 'News', 'الأخبار', ['title' => ['news_title', 'news_title_arabic'], 'tags' => ['news_tags', 'news_tags_arabic'], 'text' => ['news_text', 'news_text_arabic'], 'sections' => true]],
         'externals' => [8, 'External Links', 'روابط خارجية', ['title' => ['external_title', 'external_title_arabic'], 'tags' => [], 'text' => []]],
         'team' => [9, 'Team', 'الفريق', ['title' => ['team_name', 'team_name_arabic'], 'tags' => [], 'text' => ['team_position', 'team_position_arabic', 'team_text', 'team_text_arabic']]],
         'board' => [10, 'Board', 'مجلس الإدارة', ['title' => ['board_name', 'board_name_arabic'], 'tags' => [], 'text' => ['board_position', 'board_position_arabic', 'board_text', 'board_text_arabic']]],
@@ -202,7 +202,71 @@ class SearchController extends Controller
                 foreach ($columns['text'] as $column) {
                     $q->orWhere($column, 'like', $textLike);
                 }
+                if (!empty($columns['sections'])) {
+                    [$secSql, $secBind] = $this->sectionsCondition($term);
+                    $q->orWhereRaw($secSql, $secBind);
+                }
             });
+    }
+
+    /**
+     * Column tables of entry sections, with their title and text columns.
+     * Each is linked to section_columns via section_column_id, except timeline
+     * percentages, which go through column_timelines.
+     */
+    private const SECTION_TABLES = [
+        'column_generals' => ['title' => ['title', 'title_arabic'], 'text' => ['text', 'text_arabic']],
+        'column_accordions' => ['title' => ['title', 'title_arabic'], 'text' => ['text', 'text_arabic']],
+        'column_countdowns' => ['title' => ['title', 'title_arabic'], 'text' => []],
+        'column_expand_texts' => ['title' => [], 'text' => ['text', 'text_arabic']],
+        'column_patterns' => ['title' => [], 'text' => ['text', 'text_arabic']],
+        'column_timeline_percentages' => ['title' => [], 'text' => ['text', 'text_arabic']],
+    ];
+
+    /**
+     * EXISTS condition: the entry has a (non-deleted) section with a column item
+     * whose title or text matches the term as a whole word.
+     */
+    private function sectionsCondition(string $term): array
+    {
+        $esc = addcslashes($term, '%_\\');
+        $titlePatterns = [$esc, $esc . ' %', '% ' . $esc, '% ' . $esc . ' %'];
+        // Section texts are HTML ("<p>word", "word.</p>"), so match the term as a whole
+        // word bounded by any non-letter/digit character instead of requiring spaces.
+        $textRegex = '(^|[^\\p{L}\\p{N}])' . preg_quote($term) . '([^\\p{L}\\p{N}]|$)';
+
+        $items = [];
+        $bindings = [];
+        foreach (self::SECTION_TABLES as $table => $cols) {
+            $parts = [];
+            foreach ($cols['title'] as $c) {
+                foreach ($titlePatterns as $p) {
+                    $parts[] = "ci.`$c` LIKE ?";
+                    $bindings[] = $p;
+                }
+            }
+            foreach ($cols['text'] as $c) {
+                $parts[] = "ci.`$c` REGEXP ?";
+                $bindings[] = $textRegex;
+            }
+
+            if ($table === 'column_timeline_percentages') {
+                $items[] = "EXISTS (SELECT 1 FROM `column_timeline_percentages` ci"
+                    . " JOIN `column_timelines` tl ON tl.`id` = ci.`timeline_id` AND tl.`deleted_at` IS NULL"
+                    . " WHERE tl.`section_column_id` = sc.`id` AND ci.`deleted_at` IS NULL AND (" . implode(' OR ', $parts) . "))";
+            } else {
+                $items[] = "EXISTS (SELECT 1 FROM `$table` ci"
+                    . " WHERE ci.`section_column_id` = sc.`id` AND ci.`deleted_at` IS NULL AND (" . implode(' OR ', $parts) . "))";
+            }
+        }
+
+        $sql = "EXISTS (SELECT 1 FROM `page_sections` ps"
+            . " JOIN `sections` s ON s.`id` = ps.`section_id` AND s.`deleted_at` IS NULL"
+            . " JOIN `section_columns` sc ON sc.`section_id` = s.`id` AND sc.`deleted_at` IS NULL"
+            . " WHERE ps.`entry_id` = `entries`.`id` AND ps.`deleted_at` IS NULL"
+            . " AND (" . implode(' OR ', $items) . "))";
+
+        return [$sql, $bindings];
     }
 
     /** Order: title match, then tag match, then text match; newest first within each group. */
