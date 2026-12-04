@@ -319,8 +319,8 @@ class SearchController extends Controller
             'term' => $term,
             'sections' => $sections,
             'totalResults' => $totalResults,
-            'headerBgCode' => '#FFF',
-            'footerBgCode' => '#FFF',
+            'headerBgCode' => '#F5F8F4',
+            'footerBgCode' => '#F5F8F4',
             'menuBgCode' => '#D2F8FE',
             'footer' => getFooter(),
         ]);
