@@ -27,10 +27,10 @@
     <link rel="stylesheet" href="{{asset('frontend/css/swiper.css')}}" />
     <link rel="stylesheet" href="{{asset('frontend/css/general.css')}}?v=11" />
     <link rel="stylesheet" href="{{ asset('frontend/css/style.css') }}?v=43">
-    <link rel="stylesheet" href="{{ asset('frontend/css/elements.css') }}?v=42">
+    <link rel="stylesheet" href="{{ asset('frontend/css/elements.css') }}?v=43">
     
     @if(app()->getLocale()=='ar')
-    <link rel="stylesheet" href="{{asset('frontend/css/arabic.css')}}?v=24" />
+    <link rel="stylesheet" href="{{asset('frontend/css/arabic.css')}}?v=25" />
     @endif
 
     <!-- JS -->

@@ -845,7 +845,7 @@ body{
 .site-search-error { display: none; position: absolute; top: 100%; inset-inline-start: 0; margin-top: 8px; color: #e0262b;white-space: nowrap; }
 .site-search.has-error .site-search-error { display: block; }
 .site-search-menu { margin: 50px 0 30px; }
-.site-search-menu { width: 90%; margin-left: auto !important; margin-right: auto !important; }
-@media (min-width: 900px) {.site-search-menu { width: 94%; margin-left: 3% !important; }}
+.site-search-menu { width: 77%; margin-left: 7%;}
+@media (min-width: 900px) {.site-search-menu { width: 87%; margin-left: 3% !important; }}
 .site-search-menu .site-search-field { width: 100%; }
 .site-search-menu .site-search-error { position: static; }
