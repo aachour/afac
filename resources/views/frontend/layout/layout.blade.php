@@ -111,9 +111,8 @@
                 </a>
             </div>
         @endforeach
-        @if (request()->is('search') || request()->is('search/*'))
-            @include('components.search-bar', ['class' => 'site-search-menu'])
-        @endif
+        
+        @include('components.search-bar', ['class' => 'site-search-menu'])
         
     </div>
 
