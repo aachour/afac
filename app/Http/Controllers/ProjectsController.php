@@ -124,10 +124,16 @@ class ProjectsController extends Controller
         });
 
         $footer=getFooter();
-
+        
         return view('frontend.projects', [
             'pageName' => $page->name,
             'pageNameArabic' => $page->name_arabic,
+            'metaTitle' => $page->meta_title,
+            'metaTitleArabic' => $page->meta_title_arabic,
+            'metaDescription' => $page->meta_description,
+            'metaDescriptionArabic' => $page->meta_description_arabic,
+            'metaKeywords' => $page->meta_keywords,    
+            'metaImage' => $page->meta_image,    
             'pageShowName' => $page->show_name,
             'headerBgCode'=>$headerBgCode,
             'footerBgCode'=>$footerBgCode,

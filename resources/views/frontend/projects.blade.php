@@ -2,12 +2,13 @@
 
 @section('title-meta')
     <title>Projects | AFAC</title>
-    <meta property="og:title" content="">
-    <meta name="description" content="">
-    <meta property="og:description" content="">
-    <meta property="og:image" content="">
+    <meta property="og:title" content="{!! strip_tags($metaTitle) !!}">
+    <meta name="description" content="{!! strip_tags($metaDescription) !!}">
+    <meta property="og:description" content="{!! strip_tags($metaDescription) !!}">
+    <meta property="og:image" content="{{ !empty($metaImage) ? asset('storage/' . $metaImage) : '' }}">
     <meta property="og:url" content="">
     <meta property="og:type" content="website">
+
 @endsection
 
 @section('content')
