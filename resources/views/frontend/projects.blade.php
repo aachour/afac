@@ -1,7 +1,7 @@
 @extends('frontend.layout.layout')
 
 @section('title-meta')
-    <title>Projects | AFAC</title>
+    <title>{{ $metaTitle }} | AFAC</title>
     <meta property="og:title" content="{!! strip_tags($metaTitle) !!}">
     <meta name="description" content="{!! strip_tags($metaDescription) !!}">
     <meta property="og:description" content="{!! strip_tags($metaDescription) !!}">
