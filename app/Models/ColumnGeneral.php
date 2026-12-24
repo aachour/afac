@@ -31,7 +31,25 @@ class ColumnGeneral extends Model
         'button_hover_bg_color_id',
         'button_link',
         'button_link_arabic',
+        'fb_event',
         'list_order',
+    ];
+
+    /**
+     * Meta Pixel standard events selectable for a button.
+     * Every button click is also tracked as a custom "ButtonClick" event.
+     */
+    public const FB_EVENTS = [
+        'Lead',
+        'Donate',
+        'Contact',
+        'CompleteRegistration',
+        'SubmitApplication',
+        'Subscribe',
+        'Schedule',
+        'ViewContent',
+        'Search',
+        'FindLocation',
     ];
 
     public function column()

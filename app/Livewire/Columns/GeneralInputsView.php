@@ -59,7 +59,9 @@ class GeneralInputsView extends Component
     public $button_hover_bg_color_id;
     public $button_link;
     public $button_link_arabic;
-        
+    public $fb_event;
+    public $fbEvents = [];
+
     public function mount($sectionId,$id)
     {
 
@@ -90,6 +92,7 @@ class GeneralInputsView extends Component
         $this->inputTypes=InputTypes::all();
         $this->colors=Colors::all();
         $this->shapes=Shapes::all();
+        $this->fbEvents=ColumnGeneral::FB_EVENTS;
         
         
         $this->loadEntries();
@@ -122,6 +125,7 @@ class GeneralInputsView extends Component
             'button_hover_bg_color_id',
             'button_link',
             'button_link_arabic',
+            'fb_event',
         ]);
         
     }
@@ -165,6 +169,7 @@ class GeneralInputsView extends Component
         $this->button_hover_bg_color_id=$generalInput->button_hover_bg_color_id;
         $this->button_link=$generalInput->button_link;
         $this->button_link_arabic=$generalInput->button_link_arabic;
+        $this->fb_event=$generalInput->fb_event;
         $this->modalId=$id;
         if($this->input_type_id==2){
             $this->dispatch('fill-editors', [
@@ -186,6 +191,11 @@ class GeneralInputsView extends Component
         if ($textArabicContent !== '') {
             $this->text_arabic = $textArabicContent;
         }
+
+        $this->validate([
+            'fb_event' => ['nullable', 'in:' . implode(',', ColumnGeneral::FB_EVENTS)],
+        ]);
+        $this->fb_event = $this->fb_event ?: null;
 
         if($this->modalId==null){
 
@@ -229,6 +239,7 @@ class GeneralInputsView extends Component
                 'button_hover_bg_color_id'      => $this->button_hover_bg_color_id,
                 'button_link'       => $this->button_link,
                 'button_link_arabic'       => $this->button_link_arabic,
+                'fb_event'          => $this->fb_event,
                 'list_order'        => $highestOrder + 1
             ]);
 
@@ -273,6 +284,7 @@ class GeneralInputsView extends Component
                     'button_hover_bg_color_id'      => $this->button_hover_bg_color_id,
                     'button_link'       => $this->button_link,
                     'button_link_arabic'       => $this->button_link_arabic,
+                    'fb_event'          => $this->fb_event,
                 ]
             );
             
