@@ -338,7 +338,7 @@
                                     <option value='{{ $fbEvent }}'>{{ $fbEvent }}</option>
                                 @endforeach
                             </select>
-                            <small class="text-muted">Every click is tracked as "ButtonClick". Choose an event to also send a standard Meta event.</small>
+                            <small class="text-muted">Select an optional Meta event</small>
                             @error('fb_event')
                             <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
