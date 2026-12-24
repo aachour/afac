@@ -541,8 +541,21 @@ function ViewColumnGeneral($section_column_id)
 
                     $textAlign = $generalInput->button_link == null ? 'text-left' : ($column->alignment_id == 2 ? 'text-right' : 'text-center');
 
+                    $isArabicBtn = app()->getLocale() != 'en';
+                    $btnLink = $isArabicBtn && !empty($generalInput->button_link_arabic)
+                        ? $generalInput->button_link_arabic
+                        : ($generalInput->button_link ?? '#');
+                    $btnLabel = $isArabicBtn && !empty($generalInput->button_value_arabic)
+                        ? $generalInput->button_value_arabic
+                        : $generalInput->button_value;
+
+                    $trackAttrs = ' data-track="button"'
+                        . ' data-label="' . htmlspecialchars(strip_tags($btnLabel ?? ''), ENT_QUOTES, 'UTF-8') . '"'
+                        . ' data-section="' . (int) $section_column_id . '"'
+                        . (!empty($generalInput->fb_event) ? ' data-fb-event="' . htmlspecialchars($generalInput->fb_event, ENT_QUOTES, 'UTF-8') . '"' : '');
+
                     $htmlColumn .= '<div class="mt-3 mb-3 md:mb-0">
-                        <a href="' . ($generalInput->button_link ?? '#') . '" target="_blank">' . getEntryBtnShape($generalInput->button_value, $generalInput->button_value_arabic, $generalInput->shape?->name, $generalInput->shapeHover?->name, $generalInput->buttonColor->code, $generalInput->buttonHoverColor->code, $generalInput->buttonBgColor->code, $generalInput->buttonHoverBgColor->code) . '</a>
+                        <a href="' . htmlspecialchars($btnLink, ENT_QUOTES, 'UTF-8') . '" target="_blank"' . $trackAttrs . '>' . getEntryBtnShape($generalInput->button_value, $generalInput->button_value_arabic, $generalInput->shape?->name, $generalInput->shapeHover?->name, $generalInput->buttonColor->code, $generalInput->buttonHoverColor->code, $generalInput->buttonBgColor->code, $generalInput->buttonHoverBgColor->code) . '</a>
                     </div>';
                 }
             }

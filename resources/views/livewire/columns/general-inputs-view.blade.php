@@ -328,6 +328,22 @@
                             @enderror
                         </div>
 
+                        <div class="mb-3 {{ $input_type_id == 5 ? '' : 'd-none' }}">
+                            <label for="fb_event" class="form-label">Meta Pixel Event</label>
+                            <select id="fb_event"
+                                wire:model="fb_event"
+                                class="form-control @error('fb_event') is-invalid @enderror">
+                                <option value=''>None (auto click only)</option>
+                                @foreach($fbEvents as $fbEvent)
+                                    <option value='{{ $fbEvent }}'>{{ $fbEvent }}</option>
+                                @endforeach
+                            </select>
+                            <small class="text-muted">Every click is tracked as "ButtonClick". Choose an event to also send a standard Meta event.</small>
+                            @error('fb_event')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+
 
                     </div>
 

@@ -39,11 +39,12 @@
     <script src="{{asset('frontend/js/swiper.js')}}"></script>
 
     <!-- Google Analytics -->
-    <script async src="https://www.googletagmanager.com/gtm.js?id=G-MJZRJ67P0Y"></script>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-MJZRJ67P0Y"></script>
     <script>
         window.dataLayer = window.dataLayer || [];
         function gtag(){dataLayer.push(arguments);}
         gtag('js', new Date());
+        gtag('config', 'G-MJZRJ67P0Y');
     </script>
 
     <!-- Meta Pixel Code -->
@@ -61,6 +62,8 @@
     fbq('track', 'PageView');
     </script>
     <!-- End Meta Pixel Code -->
+
+    <script src="{{asset('frontend/js/tracking.js')}}" defer></script>
     
         
 </head>
